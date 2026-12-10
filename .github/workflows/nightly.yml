@@ -49,11 +49,20 @@ jobs:
       - name: Build
         run: npm run build
 
+      # WebKit is built per distro release (webkit-ubuntu-24.04.zip vs -26.04.zip) but installs into
+      # the same webkit-<revision> folder, and `playwright install` skips any folder already there.
+      # So the cache key must name the OS release, or a cache saved on one runner image restores a
+      # WebKit linked against another's libraries (ubuntu-latest moving 24.04 -> 26.04 left WebKit
+      # looking for ICU 74 on a host with ICU 78).
+      - name: Read OS release for the browser cache key
+        id: os-release
+        run: echo "id=$(. /etc/os-release && echo "$ID-$VERSION_ID")" >> "$GITHUB_OUTPUT"
+
       - name: Cache Playwright browser
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          key: playwright-${{ runner.os }}-${{ steps.os-release.outputs.id }}-${{ hashFiles('package-lock.json') }}
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium webkit
